@@ -59,6 +59,10 @@ function formatDay(day: number, month: number, year: number): string {
   return `${String(day).padStart(2, '0')}.${String(month).padStart(2, '0')}.${year}`;
 }
 
+type EntryBuildResult =
+  | { ok: true; entry: DayEntry }
+  | { ok: false; reason: 'object' | 'end_without_start' | 'invalid_time' };
+
 function buildEntryForDay(
   dayNumber: number,
   year: number,
@@ -66,42 +70,43 @@ function buildEntryForDay(
   start: string,
   end: string,
   objectText: string,
-): DayEntry | null {
+): EntryBuildResult {
   const startTrim = start.trim();
   const endTrim = end.trim();
   const objectTrim = objectText.trim();
 
-  // Objekt ist Pflicht; Zeiten sind optional (z. B. Urlaub), aber nur gemeinsam gültig.
+  // Objekt Pflicht. Beginn ohne Ende erlaubt (Dienstbeginn). Ende ohne Beginn nicht.
   if (!objectTrim) {
-    return null;
+    return { ok: false, reason: 'object' };
   }
-  if ((startTrim || endTrim) && !(startTrim && endTrim)) {
-    return null;
+  if (endTrim && !startTrim) {
+    return { ok: false, reason: 'end_without_start' };
   }
 
   let duration = 0;
   let pause: number | undefined;
-  let startValue: string | undefined;
-  let endValue: string | undefined;
 
   if (startTrim && endTrim) {
     const calculated = calculateDurationHours(startTrim, endTrim, year, month, dayNumber);
     if (calculated === null) {
-      return null;
+      return { ok: false, reason: 'invalid_time' };
     }
     duration = calculated;
     pause = calculatePause(calculated);
-    startValue = startTrim;
-    endValue = endTrim;
+  } else if (startTrim && parseTimeToMinutes(startTrim) === null) {
+    return { ok: false, reason: 'invalid_time' };
   }
 
   return {
-    day: dayNumber,
-    start: startValue,
-    end: endValue,
-    duration,
-    pause,
-    object: objectTrim,
+    ok: true,
+    entry: {
+      day: dayNumber,
+      start: startTrim || undefined,
+      end: endTrim || undefined,
+      duration,
+      pause,
+      object: objectTrim,
+    },
   };
 }
 
@@ -228,11 +233,15 @@ export function EntryFormScreen({ navigation, route }: Props) {
   }, [objectText, recentObjects]);
 
   const preview = useMemo(() => {
-    const hasTimes = Boolean(start.trim() && end.trim());
-    if (!hasTimes) {
-      return { duration: 0, pause: undefined as number | undefined, valid: true };
+    const startTrim = start.trim();
+    const endTrim = end.trim();
+    if (endTrim && !startTrim) {
+      return { duration: 0, pause: undefined as number | undefined, valid: false };
     }
-    const duration = calculateDurationHours(start, end, year, month, day);
+    if (!(startTrim && endTrim)) {
+      return { duration: 0, pause: undefined, valid: true };
+    }
+    const duration = calculateDurationHours(startTrim, endTrim, year, month, day);
     if (duration === null) {
       return { duration: 0, pause: undefined, valid: false };
     }
@@ -289,18 +298,36 @@ export function EntryFormScreen({ navigation, route }: Props) {
     setEnd(formatMinutesAsTime(selected.getHours() * 60 + selected.getMinutes()));
   }
 
+  function alertForBuildReason(reason: 'object' | 'end_without_start' | 'invalid_time') {
+    if (reason === 'object') {
+      Alert.alert(
+        'Objekt fehlt',
+        'Bitte Objekt/Veranstaltung eintragen. Beginn und Ende dürfen leer bleiben.',
+      );
+      return;
+    }
+    if (reason === 'end_without_start') {
+      Alert.alert(
+        'Beginn fehlt',
+        'Bitte zuerst die Startzeit eintragen. Ende ohne Beginn ist nicht möglich.',
+      );
+      return;
+    }
+    Alert.alert('Ungültige Zeit', 'Bitte Zeiten als HH:MM eingeben.');
+  }
+
   async function saveRange(from: number, to: number) {
     const timesheet = await getTimesheet(timesheetId);
     if (!timesheet) return;
 
     const entries: DayEntry[] = [];
     for (let d = from; d <= to; d += 1) {
-      const entry = buildEntryForDay(d, year, month, start, end, objectText);
-      if (!entry) {
-        Alert.alert('Ungültige Zeit', 'Bitte Beginn und Ende als HH:MM eingeben.');
+      const built = buildEntryForDay(d, year, month, start, end, objectText);
+      if (!built.ok) {
+        alertForBuildReason(built.reason);
         return;
       }
-      entries.push(entry);
+      entries.push(built.entry);
     }
 
     const byDay = new Map(entries.map((item) => [item.day, item]));
@@ -316,21 +343,9 @@ export function EntryFormScreen({ navigation, route }: Props) {
   }
 
   async function onSave() {
-    if (!objectText.trim()) {
-      Alert.alert(
-        'Objekt fehlt',
-        'Bitte Objekt/Veranstaltung eintragen. Zeiten ohne Objekt sind nicht erlaubt.',
-      );
-      return;
-    }
-
-    if ((start.trim() || end.trim()) && !(start.trim() && end.trim())) {
-      Alert.alert('Ungültige Zeit', 'Bitte Beginn und Ende zusammen als HH:MM eingeben.');
-      return;
-    }
-
-    if (start.trim() && end.trim() && !preview.valid) {
-      Alert.alert('Ungültige Zeit', 'Bitte Beginn und Ende als HH:MM eingeben.');
+    const sample = buildEntryForDay(day, year, month, start, end, objectText);
+    if (!sample.ok) {
+      alertForBuildReason(sample.reason);
       return;
     }
 
@@ -417,7 +432,7 @@ export function EntryFormScreen({ navigation, route }: Props) {
         <View style={styles.card}>
           <Text style={styles.title}>Eintrag bearbeiten</Text>
           <Text style={styles.subtitle}>
-            {MONTH_NAMES[month - 1]} {year} · Objekt Pflicht · Zeiten optional · Pause automatisch
+            {MONTH_NAMES[month - 1]} {year} · Objekt Pflicht · Beginn ohne Ende möglich
           </Text>
 
           <Text style={styles.label}>Von</Text>
@@ -506,7 +521,14 @@ export function EntryFormScreen({ navigation, route }: Props) {
 
           <View style={styles.preview}>
             <Text style={styles.previewText}>
-              Dauer: {preview.valid ? `${formatHours(preview.duration)} h` : 'ungültig'}
+              Dauer:{' '}
+              {end.trim() && !start.trim()
+                ? 'Beginn fehlt'
+                : start.trim() && !end.trim()
+                  ? 'Ende offen'
+                  : preview.valid
+                    ? `${formatHours(preview.duration)} h`
+                    : 'ungültig'}
               {isRange ? ' (pro Tag)' : ''}
             </Text>
             <Text style={styles.previewText}>
