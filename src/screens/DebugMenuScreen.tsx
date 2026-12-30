@@ -11,6 +11,7 @@ import {
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { shareBackupFile } from '../backup';
+import { presentTestTimesheetReminder } from '../notifications';
 import { useTheme } from '../ThemeContext';
 import {
   calculateDurationHours,
@@ -229,6 +230,18 @@ export function DebugMenuScreen({ navigation }: Props) {
     void setDarkMode(!darkMode);
   }
 
+  async function onTestNotification() {
+    try {
+      const result = await presentTestTimesheetReminder();
+      Alert.alert(result.ok ? 'Benachrichtigung gesendet' : 'Benachrichtigung fehlgeschlagen', result.message);
+    } catch (error) {
+      Alert.alert(
+        'Benachrichtigung fehlgeschlagen',
+        error instanceof Error ? error.message : 'Unbekannter Fehler',
+      );
+    }
+  }
+
   function onClearTimesheetsOnly() {
     Alert.alert(
       'Nur Monate löschen?',
@@ -286,6 +299,9 @@ export function DebugMenuScreen({ navigation }: Props) {
         <Text style={styles.section}>Tests & UI</Text>
         <Pressable style={styles.btn} onPress={onDstSelfTest}>
           <Text style={styles.btnText}>Zeitumstellung selbst testen</Text>
+        </Pressable>
+        <Pressable style={styles.btn} onPress={() => void onTestNotification()}>
+          <Text style={styles.btnText}>Benachrichtigung testen</Text>
         </Pressable>
         <Pressable style={styles.btn} onPress={onToggleTheme}>
           <Text style={styles.btnText}>

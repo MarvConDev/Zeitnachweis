@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, AppState, View } from 'react-native';
 import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
@@ -18,6 +18,7 @@ import { RecentObjectsScreen } from './src/screens/RecentObjectsScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { TimesheetScreen } from './src/screens/TimesheetScreen';
+import { initTimesheetReminders } from './src/notifications';
 import { loadProfile } from './src/storage';
 import type { RootStackParamList } from './src/types';
 
@@ -48,9 +49,20 @@ function RootNavigator() {
         await new Promise((resolve) => setTimeout(resolve, remaining));
         setReady(true);
         setShowSplash(false);
+        void initTimesheetReminders();
       }
     })();
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void initTimesheetReminders();
+      }
+    });
+    return () => subscription.remove();
+  }, [ready]);
 
   if (showSplash || !ready || !themeReady) {
     if (showSplash) {

@@ -2,19 +2,20 @@
   "expo": {
     "name": "Zeitnachweis",
     "slug": "zeitnachweis",
-    "version": "1.1.6",
+    "version": "1.1.7",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "de.zeitnachweis.app",
-      "buildNumber": "8"
+      "buildNumber": "9"
     },
     "android": {
       "package": "de.zeitnachweis.app",
-      "versionCode": 8,
+      "versionCode": 9,
       "softwareKeyboardLayoutMode": "resize",
+      "permissions": ["SCHEDULE_EXACT_ALARM"],
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png"
@@ -25,6 +26,14 @@
     },
     "plugins": [
       "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "color": "#1D4ED8",
+          "defaultChannel": "timesheet-reminders",
+          "enableRemoteNotifications": false
+        }
+      ],
       "@react-native-community/datetimepicker",
       [
         "expo-splash-screen",
