@@ -45,7 +45,7 @@ export function HomeScreen({ navigation }: Props) {
   const [timesheets, setTimesheets] = useState<Timesheet[]>([]);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
-  const [selectedYear] = useState(new Date().getFullYear());
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
 
   const refresh = useCallback(async () => {
     const [nextProfile, nextTimesheets, nextSettings] = await Promise.all([
@@ -108,6 +108,16 @@ export function HomeScreen({ navigation }: Props) {
     ]);
   }
 
+  function openPicker() {
+    const now = new Date();
+    setSelectedYear(now.getFullYear());
+    setSelectedMonth(now.getMonth() + 1);
+    setPickerVisible(true);
+  }
+
+  const currentYear = new Date().getFullYear();
+  const minYear = currentYear - 5;
+  const maxYear = currentYear + 2;
   const fabBottom = Math.max(insets.bottom, 12) + 8;
   const statusBarHeight =
     Platform.OS === 'android' ? (StatusBar.currentHeight ?? 0) : 0;
@@ -137,7 +147,7 @@ export function HomeScreen({ navigation }: Props) {
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>Noch keine Zeitnachweise</Text>
             <Text style={styles.emptyText}>
-              Lege den ersten Stundenzettel an – Name und Jahr werden automatisch eingetragen.
+              Lege den ersten Stundenzettel an – Name wird automatisch eingetragen, Jahr und Monat wählst du.
             </Text>
           </View>
         }
@@ -178,7 +188,7 @@ export function HomeScreen({ navigation }: Props) {
 
       <Pressable
         style={[styles.fab, { bottom: fabBottom }]}
-        onPress={() => setPickerVisible(true)}
+        onPress={openPicker}
       >
         <Text style={styles.fabText}>+ Neuer Zeitnachweis</Text>
       </Pressable>
@@ -190,7 +200,24 @@ export function HomeScreen({ navigation }: Props) {
             <Text style={styles.modalSub}>
               Name: {profile ? formatEmployeeName(profile.lastName, profile.firstName) : '—'}
             </Text>
-            <Text style={styles.modalSub}>Jahr: {selectedYear}</Text>
+            <Text style={styles.monthLabel}>Jahr wählen</Text>
+            <View style={styles.yearRow}>
+              <Pressable
+                style={[styles.yearBtn, selectedYear <= minYear && styles.yearBtnDisabled]}
+                onPress={() => setSelectedYear((year) => Math.max(minYear, year - 1))}
+                disabled={selectedYear <= minYear}
+              >
+                <Text style={styles.yearBtnText}>‹</Text>
+              </Pressable>
+              <Text style={styles.yearValue}>{selectedYear}</Text>
+              <Pressable
+                style={[styles.yearBtn, selectedYear >= maxYear && styles.yearBtnDisabled]}
+                onPress={() => setSelectedYear((year) => Math.min(maxYear, year + 1))}
+                disabled={selectedYear >= maxYear}
+              >
+                <Text style={styles.yearBtnText}>›</Text>
+              </Pressable>
+            </View>
 
             <Text style={styles.monthLabel}>Monat wählen</Text>
             <View style={styles.monthGrid}>
@@ -308,6 +335,25 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
     modalTitle: { fontSize: 20, fontWeight: '700', color: colors.ink },
     modalSub: { color: colors.muted, marginTop: 6 },
     monthLabel: { marginTop: 18, marginBottom: 10, fontWeight: '600', color: colors.ink },
+    yearRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 16,
+    },
+    yearBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.line,
+      backgroundColor: colors.chipBg,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    yearBtnDisabled: { opacity: 0.35 },
+    yearBtnText: { color: colors.ink, fontSize: 26, fontWeight: '700', marginTop: -2 },
+    yearValue: { color: colors.ink, fontSize: 22, fontWeight: '700', minWidth: 72, textAlign: 'center' },
     monthGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     monthChip: {
       width: '22.5%',
