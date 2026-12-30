@@ -21,6 +21,7 @@ export type UserProfile = {
   firstName: string;
   lastName: string;
   personnelNumber?: string;
+  signatureSvg?: string;
 };
 
 export type FixedWorkTimes = {

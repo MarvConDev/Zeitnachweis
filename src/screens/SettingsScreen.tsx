@@ -11,10 +11,19 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { SvgXml } from 'react-native-svg';
 import { importBackupFile, saveBackupLocally, shareBackupFile } from '../backup';
+import { SignatureDialog } from '../components/SignatureDialog';
 import { useTheme } from '../ThemeContext';
-import { loadProfile, loadSettings, updateProfileName, updateSettings } from '../storage';
+import {
+  loadProfile,
+  loadSettings,
+  updateProfileName,
+  updateProfileSignature,
+  updateSettings,
+} from '../storage';
 import type { RootStackParamList } from '../types';
+import { isSignatureSvg } from '../utils/signature';
 import { ANDROID_VERSION_CODE, APP_VERSION } from '../version';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
@@ -25,6 +34,8 @@ export function SettingsScreen({ navigation }: Props) {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [personnelNumber, setPersonnelNumber] = useState('');
+  const [signatureSvg, setSignatureSvg] = useState<string | undefined>();
+  const [signatureVisible, setSignatureVisible] = useState(false);
   const [showWeekdayLabels, setShowWeekdayLabels] = useState(false);
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -38,6 +49,7 @@ export function SettingsScreen({ navigation }: Props) {
         setFirstName(profile.firstName);
         setLastName(profile.lastName);
         setPersonnelNumber(profile.personnelNumber ?? '');
+        setSignatureSvg(profile.signatureSvg);
       }
       setShowWeekdayLabels(settings.showWeekdayLabels);
     })();
@@ -113,6 +125,7 @@ export function SettingsScreen({ navigation }: Props) {
                 setFirstName(profile?.firstName ?? '');
                 setLastName(profile?.lastName ?? '');
                 setPersonnelNumber(profile?.personnelNumber ?? '');
+                setSignatureSvg(profile?.signatureSvg);
                 Alert.alert('Wiederhergestellt', 'Backup wurde erfolgreich geladen.');
               } catch (error) {
                 Alert.alert(
@@ -188,7 +201,27 @@ export function SettingsScreen({ navigation }: Props) {
           placeholderTextColor={colors.muted}
         />
 
-        <Pressable style={styles.primaryBtn} onPress={onSaveName} disabled={saving || busy}>
+        <Text style={styles.label}>Unterschrift</Text>
+        {isSignatureSvg(signatureSvg) ? (
+          <View style={styles.signaturePreview}>
+            <SvgXml xml={signatureSvg} width="100%" height={64} />
+          </View>
+        ) : (
+          <Text style={styles.hint}>Noch keine Unterschrift hinterlegt.</Text>
+        )}
+        <Pressable
+          style={styles.secondaryBtn}
+          onPress={() => setSignatureVisible(true)}
+          disabled={saving || busy}
+        >
+          <Text style={styles.secondaryBtnText}>Unterschrift aktualisieren</Text>
+        </Pressable>
+
+        <Pressable
+          style={[styles.primaryBtn, { marginTop: 10 }]}
+          onPress={onSaveName}
+          disabled={saving || busy}
+        >
           <Text style={styles.primaryBtnText}>{saving ? 'Speichern…' : 'Profil speichern'}</Text>
         </Pressable>
       </View>
@@ -280,6 +313,18 @@ export function SettingsScreen({ navigation }: Props) {
         </Pressable>
         <Text style={styles.hint}>Package: de.zeitnachweis.app</Text>
       </View>
+      <SignatureDialog
+        visible={signatureVisible}
+        onCancel={() => setSignatureVisible(false)}
+        onSave={(svg) => {
+          void (async () => {
+            await updateProfileSignature(svg);
+            setSignatureSvg(svg);
+            setSignatureVisible(false);
+            Alert.alert('Gespeichert', 'Unterschrift wurde aktualisiert.');
+          })();
+        }}
+      />
     </ScrollView>
   );
 }
@@ -326,6 +371,14 @@ function makeStyles(colors: ReturnType<typeof useTheme>['colors']) {
       backgroundColor: colors.inputBg,
     },
     secondaryBtnText: { color: colors.ink, fontWeight: '700' },
+    signaturePreview: {
+      borderWidth: 1,
+      borderColor: colors.line,
+      borderRadius: 10,
+      backgroundColor: '#FFFFFF',
+      marginBottom: 10,
+      paddingVertical: 6,
+    },
     row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     rowTitle: { fontWeight: '700', color: colors.ink, fontSize: 16 },
     linkRow: {

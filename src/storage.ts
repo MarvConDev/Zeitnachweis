@@ -91,7 +91,11 @@ export async function saveProfile(profile: UserProfile): Promise<void> {
 }
 
 export async function updateProfileName(profile: UserProfile): Promise<void> {
-  await saveProfile(profile);
+  const current = await loadProfile();
+  await saveProfile({
+    ...profile,
+    signatureSvg: profile.signatureSvg ?? current?.signatureSvg,
+  });
   const employeeName = formatEmployeeName(profile.lastName, profile.firstName);
   const list = await loadTimesheets();
   const updated = list.map((item) => ({
@@ -100,6 +104,15 @@ export async function updateProfileName(profile: UserProfile): Promise<void> {
     updatedAt: new Date().toISOString(),
   }));
   await saveTimesheets(updated);
+}
+
+export async function updateProfileSignature(signatureSvg: string | undefined): Promise<void> {
+  const current = await loadProfile();
+  if (!current) return;
+  await saveProfile({
+    ...current,
+    signatureSvg: signatureSvg || undefined,
+  });
 }
 
 export async function loadTimesheets(): Promise<Timesheet[]> {

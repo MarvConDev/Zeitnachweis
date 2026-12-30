@@ -12,6 +12,7 @@ import {
 } from './utils/time';
 import { LOGO_DATA_URI } from './logoBase64';
 import { loadProfile } from './storage';
+import { isSignatureSvg } from './utils/signature';
 
 function escapeHtml(value: string): string {
   return value
@@ -28,6 +29,7 @@ function safeFileName(name: string): string {
 export function buildTimesheetHtml(
   timesheet: Timesheet,
   personnelNumber?: string,
+  signatureSvg?: string,
 ): string {
   const monthName = MONTH_NAMES[timesheet.month - 1];
   const total = sumDurations(timesheet.days);
@@ -130,13 +132,30 @@ export function buildTimesheetHtml(
       font-size: 8.5px;
       line-height: 1.35;
     }
+    .sign-wrap {
+      width: 52mm;
+      flex-shrink: 0;
+      text-align: center;
+    }
+    .sign-image {
+      height: 14mm;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      margin-bottom: 0.6mm;
+    }
+    .sign-image svg {
+      max-width: 50mm;
+      max-height: 14mm;
+      width: auto;
+      height: 14mm;
+    }
     .sign-box {
-      width: 48mm;
+      width: 100%;
       text-align: center;
       border-top: 1px solid #222;
       padding-top: 1.5mm;
       font-size: 8.5px;
-      flex-shrink: 0;
     }
   </style>
 </head>
@@ -187,7 +206,10 @@ export function buildTimesheetHtml(
       Hiermit wird bestätigt, dass alle Pausenzeiten gemäß<br />
       Arbeitsschutzgesetz eingehalten wurden.
     </div>
-    <div class="sign-box">Unterschrift</div>
+    <div class="sign-wrap">
+      <div class="sign-image">${isSignatureSvg(signatureSvg) ? signatureSvg : ''}</div>
+      <div class="sign-box">Unterschrift</div>
+    </div>
   </div>
 </body>
 </html>`;
@@ -208,7 +230,7 @@ async function prepareTimesheetPdf(timesheet: Timesheet): Promise<PreparedPdf> {
 
   const displayName = `${baseName}.pdf`;
   const fileName = `${safeFileName(baseName)}.pdf`;
-  const html = buildTimesheetHtml(timesheet, profile?.personnelNumber);
+  const html = buildTimesheetHtml(timesheet, profile?.personnelNumber, profile?.signatureSvg);
 
   // Base64 erzeugen und selbst in den App-Speicher schreiben —
   // so vermeiden wir READ-Permission-Fehler auf dem Temp-Pfad von printToFileAsync.

@@ -2,18 +2,18 @@
   "expo": {
     "name": "Zeitnachweis",
     "slug": "zeitnachweis",
-    "version": "1.1.5",
+    "version": "1.1.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "de.zeitnachweis.app",
-      "buildNumber": "7"
+      "buildNumber": "8"
     },
     "android": {
       "package": "de.zeitnachweis.app",
-      "versionCode": 7,
+      "versionCode": 8,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#000000",
